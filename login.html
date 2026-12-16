@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Belépés · DESIGN & SCRIPTED WEBCHAT ~A kisCIGGANY{% endblock %}
+{% block content %}
+<section class="login-wrap">
+  <div class="login-art"><div class="orb"></div><div class="art-label">DESIGN &amp; SCRIPTED WEBCHAT</div><div class="art-title">Kapcsolódj.<br><span>Beszélgess.</span></div><p>Egy privát közösségi tér, csak azoknak, akiket meghívtak.</p><div class="art-lines"><span></span><span></span><span></span></div></div>
+  <div class="panel login-panel"><div class="eyebrow">ÜDV ÚJRA ITT</div><h1>Bejelentkezés</h1><p class="muted">Lépj be a saját fiókoddal.</p>
+    <form method="post" class="stack"><label>Felhasználónév<input name="username" maxlength="40" autocomplete="username" placeholder="Felhasználónév" required autofocus></label><label>Jelszó<input type="password" name="password" autocomplete="current-password" placeholder="Jelszó" required></label><button class="primary" type="submit">Belépés a chatbe <span>→</span></button></form>
+    <p class="muted small">Nyilvános regisztráció nincs. Fiókot az adminisztrátor hozhat létre.</p>
+  </div>
+</section>
+{% endblock %}
