@@ -216,8 +216,8 @@ def login():
     if current_user.is_authenticated:
         return redirect(url_for("index"))
     if request.method == "POST":
-        username = request.form.get("username", "").strip()
-        password = request.form.get("password", "")
+        username = request.form.get("admin", "").strip()
+        password = request.form.get("admin", "")
         user = User.query.filter_by(username=username).first()
         if user and user.is_banned:
             flash("Ez a fiók le van tiltva.", "error")
