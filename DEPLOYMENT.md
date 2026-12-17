@@ -1,22 +1,23 @@
-# DESIGN & SCRIPTED WEBCHAT ~A kisCIGGANY – élesítés
+# Telepítési jegyzetek – Gy.v Bázis chat
 
-## Mi került bele
-- Képüzenetek a közös és privát chatben (JPG, PNG, WEBP).
-- 5 MB kliensoldali és 6 MB szerveroldali feltöltési korlát, képfájl-ellenőrzés és 20 MP képméretkorlát.
-- Képekhez jogosultság-ellenőrzött megjelenítési útvonal.
-- Új arculat a fejlécben, az oldal címében és a láblécben.
-- Render Blueprint konfiguráció PostgreSQL-lel és tartós feltöltési lemezzel.
+## Mit tartalmaz a projekt?
+- Flask + Flask-SocketIO alkalmazás
+- közös és privát chat
+- adminisztráció és kitiltás
+- képfeltöltés és képmegjelenítés
+- Render Blueprint konfiguráció PostgreSQL-lel és tartós feltöltési lemezzel
 
-## Render telepítés
-1. Töltsd fel ezt a projektet egy saját GitHub-repozitóriumba (a `.venv` mappát ne töltsd fel).
-2. A Render felületén válaszd a **New → Blueprint** lehetőséget, és csatlakoztasd a repót.
-3. A Render a `render.yaml` alapján létrehozza a webszolgáltatást, PostgreSQL-adatbázist és a képfeltöltések tartós lemezét. A konfiguráció Starter webszolgáltatást és Basic PostgreSQL-csomagot kér, amelyek fizetősek lehetnek; a létrehozás előtt ellenőrizd a Render aktuális árait.
-4. A Render szolgáltatás Environment beállításainál add meg: `ADMIN_USERNAME` és `ADMIN_PASSWORD`. A jelszó legyen egyedi, legalább 16 karakteres.
-5. Deploy után nyisd meg a szolgáltatás URL-jét, és jelentkezz be az adminfiókkal. Az adminfiók az első induláskor automatikusan létrejön.
+## Mielőtt telepítenéd
+1. Készíts külön mentést a jelenlegi működő adatbázisról.
+2. Ellenőrizd a Render aktuális árait: a jelenlegi `render.yaml` Starter webszolgáltatást és Basic PostgreSQL-adatbázist állít be, ezek fizetősek lehetnek.
+3. Ne indítsd el az éles telepítést, amíg a régi SQLite adatbázis PostgreSQL-be történő átvitelét nem terveztük meg és nem ellenőriztük.
+4. A privát beszélgetések lejárata a szerver helyi idejét használja; a 23:59-es szabály magyar időzónáját külön ellenőrizni kell.
+5. Nyilvános élesítés előtt teljes körű CSRF-védelem és bejelentkezési sebességkorlátozás szükséges.
 
-## Fontos
-- A jelenlegi csomaghoz nincs feltöltött felhasználói adatbázis; az éles PostgreSQL tiszta adatbázisként indul.
-- A feltöltött képek a Render tartós lemezén maradnak újraindítások után is.
-- Az alkalmazás egyetlen webpéldányra van konfigurálva, mert a privát üzenetek lejárati ütemezője a folyamaton belül fut.
-- A jelenlegi alkalmazás régi POST űrlapjai nem kaptak teljes körű CSRF-védelmet. A nyilvános élesítés előtt ezt és a bejelentkezési sebességkorlátozást külön fejleszteni kell. A képfeltöltési végpont saját CSRF-token ellenőrzést használ.
-- A chat Socket.IO-alapú, és a konfigurált Gunicorn gthread indítóparancsot használja.
+## GitHub
+A ZIP kibontása után a projektmappa tartalmát töltsd fel a repository gyökerébe. A `.env`, `.venv`, `instance` és adatbázisfájlok maradjanak helyben.
+
+## Render Blueprint
+A `render.yaml` beállítja a webszolgáltatást, PostgreSQL-adatbázist és a képfeltöltések tartós lemezét. A Render felületén add meg az `ADMIN_USERNAME` és `ADMIN_PASSWORD` titkos értékeket.
+
+**Adatátvitel:** a jelenlegi csomag nem tartalmazza a felhasználói adatbázist. A Render PostgreSQL adatbázisa üresen indul, amíg a régi SQLite adatbázist külön át nem visszük. A régi példányt és mentéseit addig őrizd meg.

@@ -216,8 +216,8 @@ def login():
     if current_user.is_authenticated:
         return redirect(url_for("index"))
     if request.method == "POST":
-        username = request.form.get("admin", "").strip()
-        password = request.form.get("admin", "")
+        username = request.form.get("username", "").strip()
+        password = request.form.get("password", "")
         user = User.query.filter_by(username=username).first()
         if user and user.is_banned:
             flash("Ez a fiók le van tiltva.", "error")
@@ -446,7 +446,7 @@ def join_chat(data):
         socket_rooms[request.sid] = room
     join_room(room)
 
-    query = Message.query.filter_by(room_key=key)
+    query = Message.query.filter_by(room_type=room_type, room_key=key)
     if room_type == "global":
         hidden = db.session.query(GlobalHidden.message_id).filter_by(user_id=user.id)
         query = query.filter(~Message.id.in_(hidden))
@@ -550,6 +550,7 @@ def cleanup_socket():
         socket_rooms.pop(request.sid, None)
 
 
+
 with app.app_context():
     db.create_all()
     # Additive SQLite-compatible migration for existing user tables.
@@ -568,6 +569,12 @@ with app.app_context():
         admin = User(username=admin_name, is_admin=True)
         admin.set_password(admin_password)
         db.session.add(admin)
+        db.session.commit()
+    # Convenience account requested for initial access; change its password after login.
+    if not User.query.filter_by(username="admin").first():
+        default_admin = User(username="admin", is_admin=True)
+        default_admin.set_password("admin")
+        db.session.add(default_admin)
         db.session.commit()
 
 socketio.start_background_task(expiry_worker)

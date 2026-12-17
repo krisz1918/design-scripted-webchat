@@ -1,29 +1,38 @@
 # Gy.v Bázis chat
 
-## Local start (Windows CMD)
+Meghívásos közösségi chat Flask és Flask-SocketIO alapon. A projekt tartalmaz közös chatszobát, privát beszélgetéseket, adminfelületet, kitiltást, előzménykezelést és képüzenetek kezelését.
+
+## Fontos az internetes telepítés előtt
+
+- Ez a csomag a működő alkalmazáskódot és a Render/GitHub beállításokat tartalmazza.
+- **A felhasználói adatbázis és a korábbi üzenetek nincsenek ebben a ZIP-ben.** Azokat külön kell biztonságosan átköltöztetni. Ne töröld a régi gépen lévő adatbázist és a biztonsági mentéseket.
+- A `render.yaml` fizetős Render csomagot és fizetős PostgreSQL adatbázist kérhet. A létrehozás előtt ellenőrizd a Render aktuális árait. Ne indítsd el a Blueprint telepítést addig, amíg az adatbázis átvitelének módját nem egyeztettük.
+- A privát üzenetek lejárati ütemezője a szerver helyi időzónáját használja. Az élesítés előtt ellenőrizni kell, hogy a 23:59-es törlési szabály magyar idő szerint működjön.
+- A jelenlegi kód minden hagyományos POST űrlapjára nem biztosít teljes körű CSRF-védelmet és nincs bejelentkezési sebességkorlátozás. Nyilvános élesítés előtt ezeket érdemes hozzáadni.
+
+## GitHubra feltöltés
+
+1. Csomagold ki ezt a ZIP-et.
+2. A GitHub-repozitórium gyökerébe töltsd fel az `ezonic` mappa **tartalmát** (ne egy ZIP-fájlt tölts fel).
+3. A `.venv`, `.env`, `instance` és adatbázisfájlok ne kerüljenek fel.
+4. Ellenőrizd, hogy a GitHubon a gyökérben látszik az `app.py`, `requirements.txt`, `render.yaml`, valamint a `templates` és `static` mappa.
+
+## Helyi indítás Windows alatt
 
 ```cmd
-cd %USERPROFILE%\Desktop\gyv-bazis-chat
+py -m venv .venv
 .venv\Scripts\activate
-pip install -r requirements.txt
-set SECRET_KEY=replace-with-a-long-random-secret
+python -m pip install -r requirements.txt
+```
+
+Másold le az `.env.example` fájlt `.env` néven, és állíts be egyedi, erős `SECRET_KEY`, `ADMIN_USERNAME` és `ADMIN_PASSWORD` értékeket. A `.env` fájlt soha ne töltsd fel GitHubra.
+
+```cmd
 python app.py
 ```
 
-Open http://127.0.0.1:5000
+Nyisd meg: http://127.0.0.1:5000
 
-The existing SQLite database file `ezonic.db` can be copied into this folder to retain users and messages. Back it up first. The app adds the `is_banned` column to an older SQLite user table automatically.
+## Render
 
-## Important production notes
-- Set a new random `SECRET_KEY` and a unique admin password in the hosting environment; never reuse credentials shared in chat.
-- Configure a persistent PostgreSQL database before deploying. The default SQLite file is for local testing only.
-- The private-message expiry scheduler runs inside the web process. Deploy as a single web process/worker so it does not run multiple copies.
-- The app uses the server's local timezone for the 23:55/23:59 schedule. Configure the host timezone to Europe/Budapest, or change the scheduler to an explicit ZoneInfo timezone before production.
-- For production, add CSRF protection and rate limiting before exposing the service publicly.
-
-Suggested Render start command for this threading Socket.IO setup:
-`gunicorn --worker-class gthread --threads 100 --timeout 120 app:app`
-
-
-## Internetes telepítés
-Lásd a [DEPLOYMENT.md](DEPLOYMENT.md) útmutatót és a `render.yaml` konfigurációt.
+A `render.yaml` Render Blueprintként használható. A telepítés szolgáltatást, PostgreSQL-adatbázist és tartós feltöltési lemezt kér. A `ADMIN_USERNAME` és `ADMIN_PASSWORD` értékeket a Render felületén kell megadni. A meglévő felhasználók és üzenetek átvitele külön feladat; egy frissen létrehozott PostgreSQL-adatbázis üresen indul.
