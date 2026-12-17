@@ -543,13 +543,6 @@ def session_check():
         emit("force_logout", {"message": "A fiókodat letiltották vagy a munkameneted lejárt."}, to=request.sid)
 
 
-@socketio.on("disconnect")
-def cleanup_socket():
-    with socket_lock:
-        socket_users.pop(request.sid, None)
-        socket_rooms.pop(request.sid, None)
-
-
 
 with app.app_context():
     db.create_all()
@@ -570,7 +563,8 @@ with app.app_context():
         admin.set_password(admin_password)
         db.session.add(admin)
         db.session.commit()
-    # Convenience account requested for initial access; change its password after login.
+    # Convenience admin account requested for initial access.
+    # Change this password after the first login on a public deployment.
     if not User.query.filter_by(username="admin").first():
         default_admin = User(username="admin", is_admin=True)
         default_admin.set_password("admin")

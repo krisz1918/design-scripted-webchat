@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Admin vezérlőpult · DESIGN & SCRIPTED WEBCHAT ~A kisCIGGANY{% endblock %}
+{% block content %}
+<section class="admin-page"><div class="admin-hero"><div><div class="eyebrow">RENDSZERKEZELÉS</div><h1>Admin vezérlőpult</h1><p class="muted">Felhasználók, jogosultságok és közösségi beállítások.</p></div><div class="admin-stats"><span>{{ users|length }}</span><small>REGISZTRÁLT FIÓK</small></div></div>
+  <section class="panel"><div class="section-head"><div><div class="eyebrow">ÚJ TAG</div><h2>Felhasználó létrehozása</h2></div></div>
+    <form method="post" class="user-create"><label>Felhasználónév<input name="username" maxlength="40" placeholder="pl. Anna" required></label><label>Ideiglenes jelszó<input type="password" name="password" minlength="12" placeholder="Legalább 12 karakter" required></label><button class="primary" type="submit">＋ Fiók létrehozása</button></form>
+  </section>
+  <section class="panel user-panel"><div class="section-head"><div><div class="eyebrow">HOZZÁFÉRÉSEK</div><h2>Felhasználók kezelése</h2></div></div>
+    <div class="table-wrap"><table><thead><tr><th>Felhasználó</th><th>Jogosultság</th><th>Állapot</th><th>Műveletek</th></tr></thead><tbody>
+    {% for user in users %}<tr><td><div class="user-cell"><span class="avatar">{{ user.username[:1]|upper }}</span><b>{{ user.username }}</b>{% if user.id == current_user.id %}<small>TE</small>{% endif %}</div></td><td><span class="role {{ 'admin' if user.is_admin else '' }}">{{ 'Adminisztrátor' if user.is_admin else 'Felhasználó' }}</span></td><td><span class="state {{ 'banned' if user.is_banned else 'active' }}">{{ 'Letiltva' if user.is_banned else 'Aktív' }}</span></td><td><div class="actions">
+      {% if user.id != current_user.id %}<form method="post" action="{{ url_for('toggle_admin',user_id=user.id) }}"><button class="mini-button" type="submit">{{ 'Adminjog elvétele' if user.is_admin else 'Adminjog adása' }}</button></form><form method="post" action="{{ url_for('toggle_ban',user_id=user.id) }}"><button class="mini-button {{ 'danger' if not user.is_banned else '' }}" type="submit">{{ 'Tiltás feloldása' if user.is_banned else 'Letiltás' }}</button></form>{% else %}<span class="muted small">Saját fiók</span>{% endif %}
+    </div></td></tr>{% endfor %}
+    </tbody></table></div>
+  </section>
+  <section class="panel danger-panel"><div><div class="eyebrow">KÖZÖS BESZÉLGETÉS</div><h2>Teljes közös előzmény törlése</h2><p class="muted">Ez minden felhasználónál törli a közös chatszoba eddigi üzeneteit. A privát beszélgetéseket nem érinti.</p></div><form method="post" action="{{ url_for('clear_global') }}" onsubmit="return confirm('Biztosan törlöd a teljes közös chat előzményét mindenkinél? Ez nem visszavonható.');"><button class="danger-button" type="submit">Teljes közös előzmény törlése</button></form></section>
+  <a class="back-link" href="{{ url_for('index') }}">← Vissza a chathez</a>
+</section>
+{% endblock %}

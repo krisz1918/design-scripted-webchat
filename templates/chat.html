@@ -1,0 +1,334 @@
+
+{% extends "base.html" %}
+{% block title %}Beszélgetések · DESIGN & SCRIPTED WEBCHAT ~A kisCIGGANY{% endblock %}
+{% block head %}
+<script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<div class="chat-layout">
+  <aside class="panel sidebar">
+    <div class="side-head">
+      <div class="eyebrow">ÜZENETEK</div>
+      <h2>Beszélgetések</h2>
+    </div>
+
+    <button class="room-button active" id="global-room">
+      <span class="room-icon">◎</span>
+      <span><b>Közös chatszoba</b><small>Mindenki együtt</small></span>
+    </button>
+
+    <div class="section-label">PRIVÁT BESZÉLGETÉSEK</div>
+    <div class="contact-list">
+      {% for person in users %}
+      <button class="room-button contact"
+              data-user-id="{{ person.id }}"
+              data-username="{{ person.username }}">
+        <span class="avatar">{{ person.username[:1]|upper }}</span>
+        <span><b>{{ person.username }}</b><small>Privát üzenet</small></span>
+      </button>
+      {% else %}
+      <p class="muted small">Még nincs másik felhasználó.</p>
+      {% endfor %}
+    </div>
+
+    <div class="side-note">
+      <span class="secure-dot"></span>
+      Zárt, meghívásos közösség
+    </div>
+  </aside>
+
+  <section class="panel chat-panel">
+    <div class="chat-heading">
+      <div>
+        <div class="eyebrow">DESIGN &amp; SCRIPTED WEBCHAT</div>
+        <h1 id="room-title">Közös chatszoba</h1>
+        <p class="muted small" id="room-subtitle">Minden felhasználó számára</p>
+      </div>
+      <div class="heading-actions">
+        <span class="online-pill"><i></i> Élő chat</span>
+        <button class="ghost-button" id="clear-view">Előzmény ürítése</button>
+      </div>
+    </div>
+
+    <div id="expiry-warning" class="expiry-warning" hidden>
+      ⚠ Figyelem! A privát beszélgetés tartalma 23:59-kor törlődhet, ha mindkét partner kilépett.
+    </div>
+
+    <div id="messages" class="messages" aria-live="polite"></div>
+
+    <form id="message-form" class="message-form">
+      <label class="attach-button" for="image-input" title="Kép csatolása" aria-label="Kép csatolása">＋<span>Kép</span></label>
+      <input id="image-input" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+      <input id="message-input" maxlength="2000"
+             placeholder="Írd meg az üzeneted..."
+             autocomplete="off">
+      <button class="primary" type="submit">Küldés <span>➤</span></button>
+    </form>
+    <div id="image-preview" class="image-preview" hidden>
+      <img id="image-preview-img" alt="Küldés előtti kép előnézet">
+      <div><span>Előnézet</span><button id="send-image-button" class="mini-button" type="button">Kép elküldése</button><button id="cancel-image-button" class="mini-button danger" type="button">Mégse</button></div>
+    </div>
+    <div id="upload-status" class="upload-status" role="status" aria-live="polite"></div>
+
+    <p id="socket-status" class="muted small status">Csatlakozás...</p>
+  </section>
+</div>
+
+<script>
+const socket = io();
+const messagesEl = document.getElementById("messages");
+const input = document.getElementById("message-input");
+const title = document.getElementById("room-title");
+const subtitle = document.getElementById("room-subtitle");
+const statusEl = document.getElementById("socket-status");
+const warning = document.getElementById("expiry-warning");
+const clearButton = document.getElementById("clear-view");
+const messageForm = document.getElementById("message-form");
+
+const myUserId = {{ current_user.id|tojson }};
+let activeRoom = {room_type: "global"};
+let loggedOut = false;
+
+function setActive(button) {
+  document.querySelectorAll(".room-button").forEach(b => b.classList.remove("active"));
+  button.classList.add("active");
+}
+
+function showMessage(m) {
+  const row = document.createElement("article");
+  row.className = "message" + (m.user_id === myUserId ? " mine" : "");
+
+  const meta = document.createElement("div");
+  meta.className = "message-meta";
+
+  const name = document.createElement("strong");
+  name.textContent = m.username;
+
+  const time = document.createElement("time");
+  time.textContent = new Date(m.created_at).toLocaleString("hu-HU", {
+    hour: "2-digit",
+    minute: "2-digit"
+  });
+
+  meta.append(name, time);
+
+  if (m.content) {
+    const body = document.createElement("p");
+    body.textContent = m.content;
+    row.append(meta, body);
+  } else {
+    row.append(meta);
+  }
+  if (m.image_url) {
+    const image = document.createElement("img");
+    image.className = "chat-image";
+    image.src = m.image_url;
+    image.alt = "Elküldött kép";
+    image.loading = "lazy";
+    image.addEventListener("click", () => window.open(m.image_url, "_blank", "noopener"));
+    row.append(image);
+  }
+  messagesEl.appendChild(row);
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+
+function openRoom(room) {
+  activeRoom = room;
+  messagesEl.replaceChildren();
+
+  if (room.room_type === "global") {
+    title.textContent = "Közös chatszoba";
+    subtitle.textContent = "Minden felhasználó számára";
+    warning.hidden = true;
+  } else {
+    const button = document.querySelector(
+      '.contact[data-user-id="' + room.user_id + '"]'
+    );
+    title.textContent = button ? button.dataset.username : "Privát beszélgetés";
+    subtitle.textContent = "Titkos beszélgetés kettőtök között";
+    warning.hidden = false;
+  }
+
+  clearButton.textContent = "Saját előzmény ürítése";
+  socket.emit("join_chat", room);
+}
+
+document.getElementById("global-room").addEventListener("click", e => {
+  setActive(e.currentTarget);
+  openRoom({room_type: "global"});
+});
+
+document.querySelectorAll(".contact").forEach(button => {
+  button.addEventListener("click", () => {
+    setActive(button);
+    openRoom({
+      room_type: "dm",
+      user_id: Number(button.dataset.userId)
+    });
+  });
+});
+
+socket.on("connect", () => {
+  statusEl.textContent = "Kapcsolódva";
+  openRoom(activeRoom);
+});
+
+socket.on("disconnect", () => {
+  statusEl.textContent = "Kapcsolat megszakadt; újracsatlakozás...";
+});
+
+socket.on("connect_error", error => {
+  statusEl.textContent = "Kapcsolódási hiba: " + error.message;
+});
+
+socket.on("chat_history", data => {
+  const same =
+    data.room_type === activeRoom.room_type &&
+    (data.room_type === "global" ||
+     Number(data.user_id) === Number(activeRoom.user_id));
+
+  if (same) {
+    messagesEl.replaceChildren();
+    data.messages.forEach(showMessage);
+  }
+});
+
+socket.on("new_message", message => {
+  showMessage(message);
+});
+
+socket.on("global_cleared", () => {
+  if (activeRoom.room_type === "global") {
+    messagesEl.replaceChildren();
+  }
+});
+
+socket.on("force_logout", data => {
+  if (loggedOut) return;
+  loggedOut = true;
+
+  alert(data.message ||
+    "A fiókodat az adminisztrátor kitiltotta. Jelenleg nem férhetsz hozzá a chathez.");
+
+  const form = document.createElement("form");
+  form.method = "POST";
+  form.action = "/logout";
+  document.body.appendChild(form);
+  form.submit();
+});
+
+socket.on("chat_error", data => {
+  alert(data.message);
+});
+
+messageForm.addEventListener("submit", e => {
+  e.preventDefault();
+
+  const content = input.value.trim();
+  if (!content) return;
+
+  socket.emit("send_message", {
+    ...activeRoom,
+    content
+  });
+
+  input.value = "";
+  input.focus();
+});
+
+const imageInput = document.getElementById("image-input");
+const uploadStatus = document.getElementById("upload-status");
+const imagePreview = document.getElementById("image-preview");
+const imagePreviewImg = document.getElementById("image-preview-img");
+const sendImageButton = document.getElementById("send-image-button");
+const cancelImageButton = document.getElementById("cancel-image-button");
+let selectedImage = null;
+let previewUrl = null;
+
+function clearImagePreview() {
+  selectedImage = null;
+  imageInput.value = "";
+  imagePreview.hidden = true;
+  imagePreviewImg.removeAttribute("src");
+  if (previewUrl) URL.revokeObjectURL(previewUrl);
+  previewUrl = null;
+}
+
+imageInput.addEventListener("change", () => {
+  const file = imageInput.files && imageInput.files[0];
+  if (!file) return;
+  if (file.size > 5 * 1024 * 1024) {
+    uploadStatus.textContent = "A kép legfeljebb 5 MB lehet.";
+    clearImagePreview();
+    return;
+  }
+  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+    uploadStatus.textContent = "Csak JPG, PNG vagy WEBP kép küldhető.";
+    clearImagePreview();
+    return;
+  }
+  selectedImage = file;
+  previewUrl = URL.createObjectURL(file);
+  imagePreviewImg.src = previewUrl;
+  imagePreview.hidden = false;
+  uploadStatus.textContent = "Ellenőrizd az előnézetet, majd küldd el a képet.";
+});
+
+cancelImageButton.addEventListener("click", () => {
+  clearImagePreview();
+  uploadStatus.textContent = "Képküldés megszakítva.";
+});
+
+sendImageButton.addEventListener("click", async () => {
+  if (!selectedImage) return;
+  sendImageButton.disabled = true;
+  uploadStatus.textContent = "Kép feltöltése...";
+  try {
+    const formData = new FormData();
+    formData.append("image", selectedImage);
+    const response = await fetch("/upload-image", {
+      method: "POST",
+      body: formData,
+      headers: {"X-CSRF-Token": document.querySelector('meta[name="upload-csrf-token"]').content}
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "A feltöltés nem sikerült.");
+    socket.emit("send_image", {...activeRoom, image_id: result.image_id});
+    clearImagePreview();
+    uploadStatus.textContent = "Kép elküldve.";
+  } catch (error) {
+    uploadStatus.textContent = error.message || "Hiba történt a kép feltöltésekor.";
+  } finally {
+    sendImageButton.disabled = false;
+    window.setTimeout(() => { uploadStatus.textContent = ""; }, 4000);
+  }
+});
+
+clearButton.addEventListener("click", () => {
+  if (!confirm("Csak a saját nézetedből üríted az előzményeket. Folytatod?")) {
+    return;
+  }
+
+  const url = activeRoom.room_type === "global"
+    ? "/chat/clear-global"
+    : "/chat/clear-dm/" + activeRoom.user_id;
+
+  const form = document.createElement("form");
+  form.method = "POST";
+  form.action = url;
+  document.body.appendChild(form);
+  form.submit();
+});
+
+setInterval(() => {
+  if (new Date().getHours() === 23 &&
+      new Date().getMinutes() >= 55 &&
+      activeRoom.room_type === "dm") {
+    warning.hidden = false;
+  }
+
+  socket.emit("session_check");
+}, 15000);
+</script>
+{% endblock %}
